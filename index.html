@@ -1,4 +1,4 @@
-<!DOCTYPE html> 
+<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
@@ -183,6 +183,10 @@
     <label for="descricao">Descrição</label>
     <input type="text" id="descricao" placeholder="Ex: Padaria, Uber, Salário...">
 
+    <label for="conta">Conta</label>
+    <input type="text" id="conta" placeholder="Ex: Nubank, Itaú, Carteira" list="acctList">
+    <datalist id="acctList"></datalist>
+
     <div class="row2">
       <div>
         <label for="categoria">Categoria</label>
@@ -210,12 +214,13 @@
   <div class="sheet">
     <button class="close-x" data-close="exportBackdrop">✕</button>
     <h3>Exportar transações</h3>
-    <p class="hint">Gera um arquivo para importar no site Minhas Economias. OFX é o formato mais confiável; use CSV se preferir revisar em planilha antes.</p>
+    <p class="hint">Gera um arquivo por conta (o Minhas Economias só importa uma conta por vez). OFX é o formato mais confiável; use CSV se preferir revisar em planilha antes.</p>
+    <div id="acctBreakdown" class="hint" style="margin-top:-8px;"></div>
     <div class="fmt-row">
       <button data-fmt="ofx" class="active" id="fmtOfx">.OFX</button>
       <button data-fmt="csv" id="fmtCsv">.CSV</button>
     </div>
-    <button class="btn-primary" id="doExport">Gerar e compartilhar arquivo</button>
+    <button class="btn-primary" id="doExport">Gerar e compartilhar arquivos</button>
     <button class="btn-secondary" id="markExported">Apenas marcar como exportadas</button>
   </div>
 </div>
@@ -224,9 +229,9 @@
   <div class="sheet">
     <button class="close-x" data-close="settingsBackdrop">✕</button>
     <h3>Configurações</h3>
-    <p class="hint">O nome da conta aparece no arquivo OFX gerado. É só um rótulo — não precisa ser uma conta bancária real.</p>
-    <label for="acctName">Nome da conta (OFX)</label>
-    <input type="text" id="acctName" placeholder="Ex: Carteira iPhone">
+    <p class="hint">Preenchido automaticamente no campo Conta ao adicionar uma nova transação — só pra agilizar.</p>
+    <label for="acctName">Conta padrão</label>
+    <input type="text" id="acctName" placeholder="Ex: Nubank">
     <button class="btn-primary" id="saveSettings">Salvar</button>
     <button class="btn-secondary" id="clearExported">Apagar transações já exportadas</button>
   </div>
@@ -237,10 +242,55 @@
   const STORAGE_KEY = 'me_coletor_txns_v1';
   const SETTINGS_KEY = 'me_coletor_settings_v1';
   const CATS_KEY = 'me_coletor_cats_v1';
+  const ACCTS_KEY = 'me_coletor_accts_v1';
 
   let txns = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
-  let settings = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{"acctName":"Carteira iPhone"}');
-  let cats = JSON.parse(localStorage.getItem(CATS_KEY) || '["Alimentação","Transporte","Moradia","Lazer","Saúde","Salário","Outros"]');
+  let settings = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{"acctName":""}');
+  const CATS_DEFAULT = [
+    'Sem Categoria','Transferência','Bens','Estética','Vestuário',
+    'Alimentação','Alimentação / Almoço','Alimentação / Café & Petiscos','Alimentação / Café da manhã','Alimentação / Jantar',
+    'Casa','Casa / Aluguel','Casa / Condomínio','Casa / Decoração','Casa / Eletrônicos','Casa / Gás','Casa / Lavanderia',
+    'Casa / Limpeza','Casa / Luz','Casa / Mercado','Casa / Reformas',
+    'Casa / Telecomunicações','Casa / Telecomunicações / Celular','Casa / Telecomunicações / Combo','Casa / Venda Claudius',
+    'Cultura','Cultura / DVDs & similares','Cultura / Livros','Cultura / Revistas',
+    'Diversão','Diversão / Balada','Diversão / Cinema','Diversão / Teatro',
+    'Negócios','Negócios / Certificações','Negócios / Cursos','Negócios / Domínios','Negócios / E.V.A.','Negócios / EVS',
+    'Negócios / Fees','Negócios / Impostos','Negócios / Internet','Negócios / Software','Negócios / Tarifas',
+    'Receita','Receita / Ajustes/Arredondamentos','Receita / Corretagem','Receita / Crédito fiscal','Receita / Cursos/Mentorias',
+    'Receita / Operações de Bolsa','Receita / Pró-Labore','Receita / Rendimentos','Receita / Retirada de lucros',
+    'Receita / Salário','Receita / Reembolsos','Receita / R_Ajustes','Receita / R_Hospedagem','Receita / R_Papelaria',
+    'Receita / R_Passagens','Receita / R_Refeições','Receita / R_Taxas','Receita / R_Transportes',
+    'Saúde','Saúde / Dentista','Saúde / Farmácia','Saúde / Médico','Saúde / Plano de saúde',
+    'Social','Social / Casamento','Social / Maçonaria','Social / Método DeRose','Social / Presentes',
+    'Transporte','Transporte / App/Táxi','Transporte / Bike/Patinete','Transporte / Carro','Transporte / Combustível',
+    'Transporte / Estacionamento','Transporte / Impostos','Transporte / Lavagem','Transporte / Manutenção',
+    'Transporte / Metrô/Ônibus','Transporte / Multas','Transporte / Seguros','Transporte / Taxas',
+    'Viagem','Viagem / 2024 Itália','Viagem / 2024 Reveillón 2025','Viagem / Passagem','Viagem / Ybyrá',
+    'Viagem / Aquisição','Viagem / Contas Mensais','Viagem / Impostos','Viagem / Móveis e Utensílios','Viagem / Reforma Ybyrá'
+  ];
+  let cats = JSON.parse(localStorage.getItem(CATS_KEY) || 'null');
+  if(!cats){
+    cats = CATS_DEFAULT.slice();
+  } else {
+    CATS_DEFAULT.forEach(c => { if(!cats.includes(c)) cats.push(c); });
+  }
+  const ACCTS_DEFAULT = [
+    '$ BRL','$ INR','$ USD',
+    '$.BRAZA.BRL','$.BRAZA.USD','$.CMC.BRL','$.DAY.BRL','$.GEN.BRL','$.ITA.5629.BRL',
+    '$.MER.DEB','$.MER.EUR','$.MER.USD','$.NOM.BRL','$.NOM.USD','$.NUB.BRL','$.NUB.USD',
+    '$.SCH.USD','$.UEN.PYG','$.WISE.BRL','$.WISE.EUR','$.WISE.USD',
+    '$K.COIg.BRL','$K.COIg.BTC','$K.COIg.USDC','$K.COIo.BRL','$K.COIo.BTC','$K.COIo.USDC',
+    '$|TA',
+    'CC.ITA.1706','CC.ITA.9534','CC.NUB.8545','CC.POR.2210',
+    'i.B3','i.CMC.TD','i.DAY.Classic','i.GEN.TD','i.ITA.Mapfre','i.ITA.Privilege','i.NUB.Mapfre','i.NUB.RDB',
+    '| Bilhete Único SP','| Jonathan BRL','| Jonathan EUR','| Lydia BRL','| Lydia USD','| MGPereira BRL','| MGPereira USD'
+  ];
+  let accts = JSON.parse(localStorage.getItem(ACCTS_KEY) || 'null');
+  if(!accts){
+    accts = ACCTS_DEFAULT.slice();
+  } else {
+    ACCTS_DEFAULT.forEach(a => { if(!accts.includes(a)) accts.push(a); });
+  }
 
   let currentType = 'despesa';
   let exportFmt = 'ofx';
@@ -248,6 +298,7 @@
   const $ = id => document.getElementById(id);
   const dataInput = $('data');
   dataInput.value = new Date().toISOString().slice(0,10);
+  $('conta').value = settings.acctName || '';
 
   function fmtBRL(n){
     return 'R$ ' + n.toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2});
@@ -260,11 +311,15 @@
   function save(){
     localStorage.setItem(STORAGE_KEY, JSON.stringify(txns));
     localStorage.setItem(CATS_KEY, JSON.stringify(cats));
+    localStorage.setItem(ACCTS_KEY, JSON.stringify(accts));
   }
   function saveSettings(){ localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); }
 
   function refreshCatList(){
     $('catList').innerHTML = cats.map(c => `<option value="${escapeHtml(c)}">`).join('');
+  }
+  function refreshAcctList(){
+    $('acctList').innerHTML = accts.map(a => `<option value="${escapeHtml(a)}">`).join('');
   }
   function escapeHtml(s){
     return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
@@ -276,24 +331,28 @@
   $('addBtn').onclick = () => {
     const valor = parseFloat($('valor').value);
     const descricao = $('descricao').value.trim();
-    const categoria = $('categoria').value.trim() || 'Outros';
+    const conta = $('conta').value.trim();
+    const categoria = $('categoria').value.trim() || 'Sem Categoria';
     const data = $('data').value;
 
     if(!valor || valor <= 0){ $('valor').focus(); return; }
     if(!descricao){ $('descricao').focus(); return; }
+    if(!conta){ $('conta').focus(); return; }
     if(!data){ $('data').focus(); return; }
 
     txns.unshift({
       id: Date.now().toString(36) + Math.random().toString(36).slice(2,7),
       tipo: currentType,
       valor: Math.round(valor*100)/100,
-      descricao, categoria, data,
+      descricao, categoria, conta, data,
       exported: false
     });
     if(!cats.includes(categoria)) cats.push(categoria);
+    if(!accts.includes(conta)) accts.push(conta);
+    settings.acctName = conta; // remember last used account as default for next entry
 
     $('valor').value=''; $('descricao').value=''; $('categoria').value='';
-    save(); refreshCatList(); render();
+    save(); saveSettings(); refreshCatList(); refreshAcctList(); render();
     $('valor').focus();
   };
 
@@ -309,7 +368,12 @@
     $('balanceValue').textContent = fmtBRL(Math.abs(balance));
     $('balanceValue').className = 'balance-value ' + (balance < 0 ? 'neg' : 'pos');
     $('pendingCount').textContent = pending.length + (pending.length===1 ? ' transação a exportar' : ' transações a exportar');
-    $('exportBtn').textContent = 'Exportar (' + pending.length + ')';
+
+    const acctGroups = groupByAcct(pending);
+    const acctCount = Object.keys(acctGroups).length;
+    $('exportBtn').textContent = acctCount > 1
+      ? `Exportar (${pending.length} · ${acctCount} contas)`
+      : `Exportar (${pending.length})`;
     $('exportBtn').disabled = pending.length === 0;
 
     const groups = {};
@@ -328,7 +392,7 @@
           <div class="txn ${t.exported?'exported':''}">
             <div class="txn-left">
               <div class="txn-desc">${escapeHtml(t.descricao)}</div>
-              <div class="txn-meta">${escapeHtml(t.categoria)}${t.exported ? ' · exportada' : ''}</div>
+              <div class="txn-meta">${escapeHtml(t.categoria)} · ${escapeHtml(t.conta || 'Sem conta')}${t.exported ? ' · exportada' : ''}</div>
             </div>
             <div class="txn-amount ${t.tipo}">${t.tipo==='despesa'?'−':'+'} ${fmtBRL(t.valor)}</div>
             <button class="txn-del" data-id="${t.id}">✕</button>
@@ -342,33 +406,50 @@
     });
   }
 
+  function groupByAcct(list){
+    const g = {};
+    list.forEach(t => {
+      const key = t.conta || 'Sem conta';
+      (g[key] = g[key] || []).push(t);
+    });
+    return g;
+  }
+
   // --- Export sheet ---
   function openSheet(id){ $(id).classList.add('open'); }
   function closeSheet(id){ $(id).classList.remove('open'); }
   document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => closeSheet(b.getAttribute('data-close')));
-  $('exportBtn').onclick = () => openSheet('exportBackdrop');
+  $('exportBtn').onclick = () => {
+    const pending = txns.filter(t => !t.exported);
+    const g = groupByAcct(pending);
+    $('acctBreakdown').innerHTML = Object.keys(g).map(a => `${escapeHtml(a)}: ${g[a].length}`).join(' &nbsp;·&nbsp; ');
+    openSheet('exportBackdrop');
+  };
   $('settingsBtn').onclick = () => { $('acctName').value = settings.acctName; openSheet('settingsBackdrop'); };
 
   $('fmtOfx').onclick = () => { exportFmt='ofx'; $('fmtOfx').classList.add('active'); $('fmtCsv').classList.remove('active'); };
   $('fmtCsv').onclick = () => { exportFmt='csv'; $('fmtCsv').classList.add('active'); $('fmtOfx').classList.remove('active'); };
 
-  function buildOFX(pending){
+  function buildOFX(pending, acctLabel){
     const now = new Date();
     const dtserver = now.toISOString().slice(0,19).replace(/[-:T]/g,'') ;
-    const acctId = (settings.acctName || 'CARTEIRA').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,20) || 'CARTEIRA';
+    const acctId = (acctLabel || 'CARTEIRA').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,20) || 'CARTEIRA';
     let bal = 0;
     const trns = pending.map(t => {
       const amt = t.tipo === 'receita' ? t.valor : -t.valor;
       bal += amt;
       const dt = t.data.replace(/-/g,'') + '120000';
       const trntype = t.tipo === 'receita' ? 'CREDIT' : 'DEBIT';
+      const memoText = t.categoria && t.categoria !== 'Sem Categoria'
+        ? `${t.descricao} [${t.categoria}]`
+        : t.descricao;
       return `<STMTTRN>
 <TRNTYPE>${trntype}
 <DTPOSTED>${dt}
 <TRNAMT>${amt.toFixed(2)}
 <FITID>${t.id}
-<NAME>${escapeOfx(t.descricao)}
-<MEMO>${escapeOfx(t.categoria)}
+<NAME>${escapeOfx(t.descricao, 32)}
+<MEMO>${escapeOfx(memoText, 90)}
 </STMTTRN>`;
     }).join('\n');
 
@@ -424,45 +505,89 @@ ${trns}
 </BANKMSGSRSV1>
 </OFX>`;
   }
-  function escapeOfx(s){
-    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').slice(0,64);
+  function escapeOfx(s, maxLen){
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').slice(0, maxLen || 64);
+  }
+
+  // Encode a string as Windows-1252 bytes to match the OFX file's declared CHARSET:1252.
+  // Latin-1 codepoints (which cover Portuguese accents: á ã â à ç é ê í ó ô õ ú ü) map 1:1 to bytes.
+  function encodeWin1252(str){
+    const bytes = new Uint8Array(str.length);
+    for(let i=0; i<str.length; i++){
+      const code = str.charCodeAt(i);
+      bytes[i] = code <= 0xFF ? code : 0x3F; // '?' fallback for anything outside Latin-1
+    }
+    return bytes;
   }
 
   function buildCSV(pending){
-    const rows = [['Data','Descricao','Valor','Categoria','Tipo']];
+    const rows = [['Data','Descricao','Valor','Categoria','Conta','Tipo']];
     pending.forEach(t => {
       const valorSinal = (t.tipo === 'despesa' ? -t.valor : t.valor).toFixed(2);
-      rows.push([t.data.split('-').reverse().join('/'), t.descricao, valorSinal, t.categoria, t.tipo]);
+      rows.push([t.data.split('-').reverse().join('/'), t.descricao, valorSinal, t.categoria, t.conta || '', t.tipo]);
     });
     return rows.map(r => r.map(f => `"${String(f).replace(/"/g,'""')}"`).join(';')).join('\n');
   }
 
-  async function shareFile(filename, content, mime){
-    const blob = new Blob([content], {type: mime});
-    const file = new File([blob], filename, {type: mime});
-    if(navigator.canShare && navigator.canShare({files:[file]})){
+  function toBlob(content, mime, encodeAsWin1252){
+    return encodeAsWin1252
+      ? new Blob([encodeWin1252(content)], {type: mime})
+      : new Blob([content], {type: mime});
+  }
+
+  // specs: array of {filename, content, mime, win1252}
+  async function shareFiles(specs){
+    const files = specs.map(s => new File([toBlob(s.content, s.mime, s.win1252)], s.filename, {type: s.mime}));
+
+    if(navigator.canShare && navigator.canShare({files})){
       try{
-        await navigator.share({files:[file], title: filename});
-        return true;
-      }catch(e){ /* user cancelled or unsupported, fall through to download */ }
+        await navigator.share({files, title: specs.length > 1 ? `${specs.length} contas` : specs[0].filename});
+        return;
+      }catch(e){ /* user cancelled or unsupported, fall through to downloads */ }
     }
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url; a.download = filename;
-    document.body.appendChild(a); a.click(); document.body.removeChild(a);
-    setTimeout(()=>URL.revokeObjectURL(url), 5000);
-    return true;
+    // Fallback: trigger downloads one at a time (small delay so iOS Safari doesn't block them)
+    for(let i=0; i<files.length; i++){
+      const url = URL.createObjectURL(files[i]);
+      const a = document.createElement('a');
+      a.href = url; a.download = files[i].name;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(()=>URL.revokeObjectURL(url), 5000);
+      if(i < files.length - 1) await new Promise(r => setTimeout(r, 400));
+    }
+  }
+
+  function slug(s){
+    return String(s).toLowerCase()
+      .normalize('NFD').replace(/[\u0300-\u036f]/g,'') // strip accents
+      .replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'') || 'conta';
   }
 
   $('doExport').onclick = async () => {
     const pending = txns.filter(t => !t.exported);
     if(pending.length === 0) return;
     const stamp = new Date().toISOString().slice(0,10);
-    if(exportFmt === 'ofx'){
-      await shareFile(`minhas-economias-${stamp}.ofx`, buildOFX(pending), 'application/x-ofx');
-    } else {
-      await shareFile(`minhas-economias-${stamp}.csv`, '\uFEFF' + buildCSV(pending), 'text/csv');
-    }
+    const groups = groupByAcct(pending);
+
+    const specs = Object.keys(groups).map(acctLabel => {
+      const list = groups[acctLabel];
+      if(exportFmt === 'ofx'){
+        return {
+          filename: `${slug(acctLabel)}-${stamp}.ofx`,
+          content: buildOFX(list, acctLabel),
+          mime: 'application/x-ofx',
+          win1252: true
+        };
+      } else {
+        return {
+          filename: `${slug(acctLabel)}-${stamp}.csv`,
+          content: '\uFEFF' + buildCSV(list),
+          mime: 'text/csv',
+          win1252: false
+        };
+      }
+    });
+
+    await shareFiles(specs);
     pending.forEach(t => t.exported = true);
     save(); render(); closeSheet('exportBackdrop');
   };
@@ -473,7 +598,7 @@ ${trns}
   };
 
   $('saveSettings').onclick = () => {
-    settings.acctName = $('acctName').value.trim() || 'Carteira iPhone';
+    settings.acctName = $('acctName').value.trim();
     saveSettings(); closeSheet('settingsBackdrop');
   };
 
@@ -484,6 +609,7 @@ ${trns}
   };
 
   refreshCatList();
+  refreshAcctList();
   render();
 })();
 </script>
