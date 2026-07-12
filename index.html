@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Economias">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Coletor — Minhas Economias</title>
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='38' fill='%23163429'/%3E%3Ctext x='90' y='118' font-family='Georgia,serif' font-size='96' font-weight='700' fill='%23C9A227' text-anchor='middle'%3ER%24%3C/text%3E%3C/svg%3E">
+<style>
+  :root{
+    --paper:#F6F2E9;
+    --ink:#16211C;
+    --forest:#163429;
+    --forest-2:#1F4433;
+    --gold:#B5892A;
+    --gold-soft:#E4C77A;
+    --rust:#8C3B2E;
+    --line:#D8CFB8;
+    --card:#FFFDF7;
+    --shadow: 0 1px 0 rgba(22,33,28,0.06);
+    --mono: ui-monospace, "SF Mono", "Menlo", monospace;
+    --serif: Georgia, "Iowan Old Style", "Palatino Linotype", serif;
+    --sans: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color: transparent;}
+  html,body{height:100%;}
+  body{
+    margin:0; background:var(--paper); color:var(--ink); font-family:var(--sans);
+    padding-bottom: calc(96px + env(safe-area-inset-bottom));
+    padding-top: env(safe-area-inset-top);
+  }
+  header{
+    background:var(--forest); color:var(--paper);
+    padding:18px 20px 22px; position:sticky; top:0; z-index:5;
+    border-bottom: 3px solid var(--gold);
+  }
+  header .eyebrow{
+    font-family:var(--mono); font-size:11px; letter-spacing:.14em; text-transform:uppercase;
+    color:var(--gold-soft); opacity:.85; margin-bottom:4px;
+  }
+  header h1{
+    margin:0 0 14px; font-family:var(--serif); font-weight:700; font-size:22px; letter-spacing:.01em;
+  }
+  .balance-row{ display:flex; align-items:baseline; justify-content:space-between; }
+  .balance-label{ font-size:12px; color:var(--gold-soft); font-family:var(--mono); text-transform:uppercase; letter-spacing:.08em;}
+  .balance-value{ font-family:var(--mono); font-size:28px; font-weight:600; letter-spacing:-.01em; }
+  .balance-value.neg{ color:#E8A99C; }
+  .balance-value.pos{ color:#BFE3C9; }
+  .pending-count{ font-family:var(--mono); font-size:12px; color:var(--paper); opacity:.7; margin-top:2px;}
+
+  main{ padding:16px; max-width:640px; margin:0 auto; }
+
+  .card{
+    background:var(--card); border:1px solid var(--line); border-radius:14px;
+    box-shadow:var(--shadow); padding:16px; margin-bottom:16px;
+  }
+  .card h2{
+    margin:0 0 12px; font-family:var(--serif); font-size:15px; font-weight:700; color:var(--forest);
+  }
+
+  .type-toggle{ display:flex; gap:8px; margin-bottom:12px; }
+  .type-toggle button{
+    flex:1; padding:10px; border-radius:10px; border:1.5px solid var(--line);
+    background:var(--paper); font-family:var(--mono); font-size:13px; font-weight:600;
+    color:var(--ink); opacity:.55;
+  }
+  .type-toggle button.active{ opacity:1; border-color: currentColor; }
+  .type-toggle button[data-type="despesa"].active{ background:#F3E4DF; border-color:var(--rust); color:var(--rust); }
+  .type-toggle button[data-type="receita"].active{ background:#E6F0E7; border-color:var(--forest-2); color:var(--forest-2); }
+
+  label{ display:block; font-family:var(--mono); font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:#6B6555; margin:12px 0 5px; }
+  label:first-of-type{ margin-top:0; }
+  input, select{
+    width:100%; padding:11px 12px; border-radius:9px; border:1.5px solid var(--line);
+    background:#FFFFFF; font-size:16px; font-family:var(--sans); color:var(--ink);
+  }
+  input[type="number"]{ font-family:var(--mono); font-size:20px; }
+  input:focus, select:focus{ outline:none; border-color:var(--gold); }
+
+  .row2{ display:flex; gap:10px; }
+  .row2 > div{ flex:1; }
+
+  .btn-primary{
+    margin-top:16px; width:100%; padding:14px; border:none; border-radius:10px;
+    background:var(--forest); color:var(--gold-soft); font-family:var(--mono);
+    font-size:14px; font-weight:700; letter-spacing:.04em; text-transform:uppercase;
+  }
+  .btn-primary:active{ background:var(--forest-2); }
+
+  .day-group{ margin-bottom:6px; }
+  .day-label{
+    font-family:var(--mono); font-size:11px; text-transform:uppercase; letter-spacing:.08em;
+    color:#8A8368; margin: 18px 4px 8px;
+  }
+  .txn{
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+    background:var(--card); border:1px solid var(--line); border-radius:12px;
+    padding:12px 14px; margin-bottom:8px;
+  }
+  .txn.exported{ opacity:.45; }
+  .txn-left{ min-width:0; }
+  .txn-desc{ font-size:15px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .txn-meta{ font-family:var(--mono); font-size:11px; color:#8A8368; margin-top:2px; }
+  .txn-amount{ font-family:var(--mono); font-size:16px; font-weight:700; white-space:nowrap; }
+  .txn-amount.despesa{ color:var(--rust); }
+  .txn-amount.receita{ color:var(--forest-2); }
+  .txn-del{
+    background:none; border:none; color:#B7AF95; font-size:20px; padding:0 2px; line-height:1;
+  }
+
+  .empty{
+    text-align:center; padding:40px 20px; color:#9C9578; font-family:var(--serif); font-style:italic;
+  }
+
+  footer{
+    position:fixed; left:0; right:0; bottom:0; z-index:6;
+    background:var(--forest); border-top:3px solid var(--gold);
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+    display:flex; gap:10px; max-width:640px; margin:0 auto;
+  }
+  footer button{
+    flex:1; padding:13px; border-radius:10px; border:none; font-family:var(--mono);
+    font-size:13px; font-weight:700; text-transform:uppercase; letter-spacing:.04em;
+  }
+  #exportBtn{ background:var(--gold); color:var(--forest); }
+  #exportBtn:disabled{ background:#5A5342; color:#9C977F; }
+  #settingsBtn{ background:transparent; color:var(--gold-soft); border:1.5px solid rgba(228,199,122,.4); flex:0 0 52px; font-size:16px; }
+
+  .sheet-backdrop{
+    position:fixed; inset:0; background:rgba(22,33,28,.5); z-index:20; display:none;
+  }
+  .sheet-backdrop.open{ display:block; }
+  .sheet{
+    position:fixed; left:0; right:0; bottom:0; z-index:21; background:var(--paper);
+    border-radius:20px 20px 0 0; padding:20px 20px calc(24px + env(safe-area-inset-bottom));
+    transform:translateY(100%); transition:transform .25s ease; max-width:640px; margin:0 auto;
+  }
+  .sheet-backdrop.open .sheet{ transform:translateY(0); }
+  .sheet h3{ font-family:var(--serif); margin:0 0 4px; font-size:18px; color:var(--forest); }
+  .sheet p.hint{ font-size:13px; color:#6B6555; margin:0 0 16px; }
+  .fmt-row{ display:flex; gap:8px; margin-bottom:14px; }
+  .fmt-row button{
+    flex:1; padding:12px; border-radius:10px; border:1.5px solid var(--line); background:#fff;
+    font-family:var(--mono); font-weight:700; font-size:13px; opacity:.55;
+  }
+  .fmt-row button.active{ opacity:1; border-color:var(--gold); background:#FBF3DD; }
+  .sheet .btn-primary{ margin-top:4px; }
+  .btn-secondary{
+    width:100%; padding:12px; margin-top:8px; border-radius:10px; border:1.5px solid var(--line);
+    background:transparent; color:#6B6555; font-family:var(--mono); font-size:13px; font-weight:600;
+  }
+  .close-x{ position:absolute; top:16px; right:18px; background:none; border:none; font-size:22px; color:#9C9578; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="eyebrow">Coletor de transações</div>
+  <h1>Minhas Economias</h1>
+  <div class="balance-row">
+    <div>
+      <div class="balance-label">Saldo pendente</div>
+      <div class="pending-count" id="pendingCount">0 transações a exportar</div>
+    </div>
+    <div class="balance-value" id="balanceValue">R$ 0,00</div>
+  </div>
+</header>
+
+<main>
+  <div class="card">
+    <h2>Nova transação</h2>
+    <div class="type-toggle">
+      <button data-type="despesa" class="active" id="btnDespesa">− Despesa</button>
+      <button data-type="receita" id="btnReceita">+ Receita</button>
+    </div>
+
+    <label for="valor">Valor (R$)</label>
+    <input type="number" id="valor" inputmode="decimal" placeholder="0,00" step="0.01" min="0">
+
+    <label for="descricao">Descrição</label>
+    <input type="text" id="descricao" placeholder="Ex: Padaria, Uber, Salário...">
+
+    <div class="row2">
+      <div>
+        <label for="categoria">Categoria</label>
+        <input type="text" id="categoria" placeholder="Ex: Alimentação" list="catList">
+        <datalist id="catList"></datalist>
+      </div>
+      <div>
+        <label for="data">Data</label>
+        <input type="date" id="data">
+      </div>
+    </div>
+
+    <button class="btn-primary" id="addBtn">Adicionar</button>
+  </div>
+
+  <div id="list"></div>
+</main>
+
+<footer>
+  <button id="settingsBtn">⚙︎</button>
+  <button id="exportBtn" disabled>Exportar (0)</button>
+</footer>
+
+<div class="sheet-backdrop" id="exportBackdrop">
+  <div class="sheet">
+    <button class="close-x" data-close="exportBackdrop">✕</button>
+    <h3>Exportar transações</h3>
+    <p class="hint">Gera um arquivo para importar no site Minhas Economias. OFX é o formato mais confiável; use CSV se preferir revisar em planilha antes.</p>
+    <div class="fmt-row">
+      <button data-fmt="ofx" class="active" id="fmtOfx">.OFX</button>
+      <button data-fmt="csv" id="fmtCsv">.CSV</button>
+    </div>
+    <button class="btn-primary" id="doExport">Gerar e compartilhar arquivo</button>
+    <button class="btn-secondary" id="markExported">Apenas marcar como exportadas</button>
+  </div>
+</div>
+
+<div class="sheet-backdrop" id="settingsBackdrop">
+  <div class="sheet">
+    <button class="close-x" data-close="settingsBackdrop">✕</button>
+    <h3>Configurações</h3>
+    <p class="hint">O nome da conta aparece no arquivo OFX gerado. É só um rótulo — não precisa ser uma conta bancária real.</p>
+    <label for="acctName">Nome da conta (OFX)</label>
+    <input type="text" id="acctName" placeholder="Ex: Carteira iPhone">
+    <button class="btn-primary" id="saveSettings">Salvar</button>
+    <button class="btn-secondary" id="clearExported">Apagar transações já exportadas</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  const STORAGE_KEY = 'me_coletor_txns_v1';
+  const SETTINGS_KEY = 'me_coletor_settings_v1';
+  const CATS_KEY = 'me_coletor_cats_v1';
+
+  let txns = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+  let settings = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{"acctName":"Carteira iPhone"}');
+  let cats = JSON.parse(localStorage.getItem(CATS_KEY) || '["Alimentação","Transporte","Moradia","Lazer","Saúde","Salário","Outros"]');
+
+  let currentType = 'despesa';
+  let exportFmt = 'ofx';
+
+  const $ = id => document.getElementById(id);
+  const dataInput = $('data');
+  dataInput.value = new Date().toISOString().slice(0,10);
+
+  function fmtBRL(n){
+    return 'R$ ' + n.toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2});
+  }
+  function fmtDateLabel(iso){
+    const [y,m,d] = iso.split('-');
+    const dt = new Date(+y, +m-1, +d);
+    return dt.toLocaleDateString('pt-BR', {weekday:'short', day:'2-digit', month:'short'}).replace('.','');
+  }
+  function save(){
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(txns));
+    localStorage.setItem(CATS_KEY, JSON.stringify(cats));
+  }
+  function saveSettings(){ localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); }
+
+  function refreshCatList(){
+    $('catList').innerHTML = cats.map(c => `<option value="${escapeHtml(c)}">`).join('');
+  }
+  function escapeHtml(s){
+    return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+  }
+
+  $('btnDespesa').onclick = () => { currentType='despesa'; $('btnDespesa').classList.add('active'); $('btnReceita').classList.remove('active'); };
+  $('btnReceita').onclick = () => { currentType='receita'; $('btnReceita').classList.add('active'); $('btnDespesa').classList.remove('active'); };
+
+  $('addBtn').onclick = () => {
+    const valor = parseFloat($('valor').value);
+    const descricao = $('descricao').value.trim();
+    const categoria = $('categoria').value.trim() || 'Outros';
+    const data = $('data').value;
+
+    if(!valor || valor <= 0){ $('valor').focus(); return; }
+    if(!descricao){ $('descricao').focus(); return; }
+    if(!data){ $('data').focus(); return; }
+
+    txns.unshift({
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2,7),
+      tipo: currentType,
+      valor: Math.round(valor*100)/100,
+      descricao, categoria, data,
+      exported: false
+    });
+    if(!cats.includes(categoria)) cats.push(categoria);
+
+    $('valor').value=''; $('descricao').value=''; $('categoria').value='';
+    save(); refreshCatList(); render();
+    $('valor').focus();
+  };
+
+  function deleteTxn(id){
+    if(!confirm('Apagar esta transação?')) return;
+    txns = txns.filter(t => t.id !== id);
+    save(); render();
+  }
+
+  function render(){
+    const pending = txns.filter(t => !t.exported);
+    const balance = pending.reduce((s,t) => s + (t.tipo==='receita' ? t.valor : -t.valor), 0);
+    $('balanceValue').textContent = fmtBRL(Math.abs(balance));
+    $('balanceValue').className = 'balance-value ' + (balance < 0 ? 'neg' : 'pos');
+    $('pendingCount').textContent = pending.length + (pending.length===1 ? ' transação a exportar' : ' transações a exportar');
+    $('exportBtn').textContent = 'Exportar (' + pending.length + ')';
+    $('exportBtn').disabled = pending.length === 0;
+
+    const groups = {};
+    txns.forEach(t => { (groups[t.data] = groups[t.data] || []).push(t); });
+    const dates = Object.keys(groups).sort().reverse();
+
+    if(dates.length === 0){
+      $('list').innerHTML = '<div class="empty">Nenhuma transação ainda.<br>Adicione a primeira acima.</div>';
+      return;
+    }
+
+    $('list').innerHTML = dates.map(d => `
+      <div class="day-group">
+        <div class="day-label">${fmtDateLabel(d)}</div>
+        ${groups[d].map(t => `
+          <div class="txn ${t.exported?'exported':''}">
+            <div class="txn-left">
+              <div class="txn-desc">${escapeHtml(t.descricao)}</div>
+              <div class="txn-meta">${escapeHtml(t.categoria)}${t.exported ? ' · exportada' : ''}</div>
+            </div>
+            <div class="txn-amount ${t.tipo}">${t.tipo==='despesa'?'−':'+'} ${fmtBRL(t.valor)}</div>
+            <button class="txn-del" data-id="${t.id}">✕</button>
+          </div>
+        `).join('')}
+      </div>
+    `).join('');
+
+    document.querySelectorAll('.txn-del').forEach(btn => {
+      btn.onclick = () => deleteTxn(btn.getAttribute('data-id'));
+    });
+  }
+
+  // --- Export sheet ---
+  function openSheet(id){ $(id).classList.add('open'); }
+  function closeSheet(id){ $(id).classList.remove('open'); }
+  document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => closeSheet(b.getAttribute('data-close')));
+  $('exportBtn').onclick = () => openSheet('exportBackdrop');
+  $('settingsBtn').onclick = () => { $('acctName').value = settings.acctName; openSheet('settingsBackdrop'); };
+
+  $('fmtOfx').onclick = () => { exportFmt='ofx'; $('fmtOfx').classList.add('active'); $('fmtCsv').classList.remove('active'); };
+  $('fmtCsv').onclick = () => { exportFmt='csv'; $('fmtCsv').classList.add('active'); $('fmtOfx').classList.remove('active'); };
+
+  function buildOFX(pending){
+    const now = new Date();
+    const dtserver = now.toISOString().slice(0,19).replace(/[-:T]/g,'') ;
+    const acctId = (settings.acctName || 'CARTEIRA').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,20) || 'CARTEIRA';
+    let bal = 0;
+    const trns = pending.map(t => {
+      const amt = t.tipo === 'receita' ? t.valor : -t.valor;
+      bal += amt;
+      const dt = t.data.replace(/-/g,'') + '120000';
+      const trntype = t.tipo === 'receita' ? 'CREDIT' : 'DEBIT';
+      return `<STMTTRN>
+<TRNTYPE>${trntype}
+<DTPOSTED>${dt}
+<TRNAMT>${amt.toFixed(2)}
+<FITID>${t.id}
+<NAME>${escapeOfx(t.descricao)}
+<MEMO>${escapeOfx(t.categoria)}
+</STMTTRN>`;
+    }).join('\n');
+
+    const minDate = pending.reduce((m,t)=> t.data < m ? t.data : m, pending[0].data).replace(/-/g,'');
+    const maxDate = pending.reduce((m,t)=> t.data > m ? t.data : m, pending[0].data).replace(/-/g,'');
+
+    return `OFXHEADER:100
+DATA:OFXSGML
+VERSION:102
+SECURITY:NONE
+ENCODING:USASCII
+CHARSET:1252
+COMPRESSION:NONE
+OLDFILEUID:NONE
+NEWFILEUID:NONE
+
+<OFX>
+<SIGNONMSGSRSV1>
+<SONRS>
+<STATUS>
+<CODE>0
+<SEVERITY>INFO
+</STATUS>
+<DTSERVER>${dtserver}
+<LANGUAGE>POR
+</SONRS>
+</SIGNONMSGSRSV1>
+<BANKMSGSRSV1>
+<STMTTRNRS>
+<TRNUID>1
+<STATUS>
+<CODE>0
+<SEVERITY>INFO
+</STATUS>
+<STMTRS>
+<CURDEF>BRL
+<BANKACCTFROM>
+<BANKID>0000
+<ACCTID>${acctId}
+<ACCTTYPE>CHECKING
+</BANKACCTFROM>
+<BANKTRANLIST>
+<DTSTART>${minDate}120000
+<DTEND>${maxDate}120000
+${trns}
+</BANKTRANLIST>
+<LEDGERBAL>
+<BALAMT>${bal.toFixed(2)}
+<DTASOF>${dtserver}
+</LEDGERBAL>
+</STMTRS>
+</STMTTRNRS>
+</BANKMSGSRSV1>
+</OFX>`;
+  }
+  function escapeOfx(s){
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').slice(0,64);
+  }
+
+  function buildCSV(pending){
+    const rows = [['Data','Descricao','Valor','Categoria','Tipo']];
+    pending.forEach(t => {
+      const valorSinal = (t.tipo === 'despesa' ? -t.valor : t.valor).toFixed(2);
+      rows.push([t.data.split('-').reverse().join('/'), t.descricao, valorSinal, t.categoria, t.tipo]);
+    });
+    return rows.map(r => r.map(f => `"${String(f).replace(/"/g,'""')}"`).join(';')).join('\n');
+  }
+
+  async function shareFile(filename, content, mime){
+    const blob = new Blob([content], {type: mime});
+    const file = new File([blob], filename, {type: mime});
+    if(navigator.canShare && navigator.canShare({files:[file]})){
+      try{
+        await navigator.share({files:[file], title: filename});
+        return true;
+      }catch(e){ /* user cancelled or unsupported, fall through to download */ }
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(()=>URL.revokeObjectURL(url), 5000);
+    return true;
+  }
+
+  $('doExport').onclick = async () => {
+    const pending = txns.filter(t => !t.exported);
+    if(pending.length === 0) return;
+    const stamp = new Date().toISOString().slice(0,10);
+    if(exportFmt === 'ofx'){
+      await shareFile(`minhas-economias-${stamp}.ofx`, buildOFX(pending), 'application/x-ofx');
+    } else {
+      await shareFile(`minhas-economias-${stamp}.csv`, '\uFEFF' + buildCSV(pending), 'text/csv');
+    }
+    pending.forEach(t => t.exported = true);
+    save(); render(); closeSheet('exportBackdrop');
+  };
+
+  $('markExported').onclick = () => {
+    txns.filter(t=>!t.exported).forEach(t => t.exported = true);
+    save(); render(); closeSheet('exportBackdrop');
+  };
+
+  $('saveSettings').onclick = () => {
+    settings.acctName = $('acctName').value.trim() || 'Carteira iPhone';
+    saveSettings(); closeSheet('settingsBackdrop');
+  };
+
+  $('clearExported').onclick = () => {
+    if(!confirm('Apagar todas as transações já marcadas como exportadas? Isso não pode ser desfeito.')) return;
+    txns = txns.filter(t => !t.exported);
+    save(); render(); closeSheet('settingsBackdrop');
+  };
+
+  refreshCatList();
+  render();
+})();
+</script>
+</body>
+</html>
